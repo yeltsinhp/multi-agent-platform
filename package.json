@@ -1,0 +1,31 @@
+{
+  "name": "multi-agent-platform",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.9.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "probe:opencode": "tsx scripts/phase-00/probe-opencode.ts",
+    "probe:parallel": "tsx scripts/phase-00/probe-parallel.ts",
+    "probe:cancel": "tsx scripts/phase-00/probe-cancel.ts",
+    "probe:blackboard": "tsx scripts/phase-00/probe-blackboard.ts"
+  },
+  "dependencies": {
+    "@opencode/client": "2.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

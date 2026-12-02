@@ -1,0 +1,8 @@
+{
+  "projects": [
+    { "id": "frontend", "dependsOn": ["mg"] },
+    { "id": "mg", "dependsOn": ["ra"] },
+    { "id": "ra", "dependsOn": ["starlink-api"] },
+    { "id": "starlink-api", "dependsOn": [], "external": true }
+  ]
+}
