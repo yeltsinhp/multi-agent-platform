@@ -1,0 +1,13 @@
+{
+  "name": "@multi-agent-platform/ecosystem-analyzer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/graph.ts",
+    "./contracts": "./src/contracts.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

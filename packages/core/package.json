@@ -1,1 +1,12 @@
-{"name":"@multi-agent-platform/core","private":true,"type":"module","exports":"./src/index.ts"}
+{
+  "name": "@multi-agent-platform/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./project-registration": "./src/project-registration.ts",
+    "./specialist-compiler": "./src/specialist-compiler.ts",
+    "./specialist-sandbox": "./src/specialist-sandbox.ts"
+  }
+}

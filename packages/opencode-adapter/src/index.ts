@@ -1,2 +1,4 @@
-export * from "./types.js";
-export * from "./opencode-adapter.js";
+export * from "./types.ts";
+export * from "./opencode-adapter.ts";
+export * from "./diagnostic.ts";
+export * from "./model-resolver.ts";

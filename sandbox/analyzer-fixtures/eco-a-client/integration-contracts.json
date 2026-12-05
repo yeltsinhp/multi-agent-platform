@@ -1,0 +1,4 @@
+[
+  {"direction":"CONSUMES","service":"catalog-core","contract":{"protocol":"HTTP REST","operation":"GET","path":"/books","response":"BookList","version":"v1"}},
+  {"direction":"CONSUMES","service":"quiet-scheduler","ambiguous":true,"contract":{"protocol":"HTTP REST","operation":"GET","path":"/debug"}}
+]

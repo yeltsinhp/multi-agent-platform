@@ -1,0 +1,1 @@
+String forecastTitle() => 'Pronóstico sintético';

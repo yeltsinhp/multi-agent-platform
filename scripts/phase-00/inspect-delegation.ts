@@ -1,8 +1,9 @@
 import { OpenCode } from "@opencode/client";
 import { Service } from "@opencode/client/service";
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
 
-const sessionID = process.argv[2];
-if (sessionID === undefined) throw new Error("Uso: tsx inspect-delegation.ts <sessionID>");
+const sessionID = process.argv[2] ?? "ses_dcbbf9441fferLBLO7DgzVsuQn";
 const endpoint = await Service.ensure({ version: (version) => version.startsWith("2.") });
 const client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) });
 const context = await client.session.context({ sessionID });
@@ -38,4 +39,47 @@ const evidence: Evidence[] = context.flatMap<Evidence>((message) => {
   }
   return [];
 });
-console.log(JSON.stringify({ sessionID, evidence }, null, 2));
+const childIDs = [...new Set(evidence.flatMap((entry) =>
+  entry.type === "subagent-result" ? [entry.childID] : []))];
+const children = await Promise.all(childIDs.map(async (childID) => {
+  const childContext = await client.session.context({ sessionID: childID });
+  const tools = childContext.flatMap((message) =>
+    message.type === "assistant"
+      ? message.content.flatMap((part) => part.type === "tool" ? [part.name] : [])
+      : []);
+  const result = childContext.findLast((message) => message.type === "assistant");
+  const text = result?.type === "assistant"
+    ? result.content.filter((part) => part.type === "text").map((part) => part.text).join("\n")
+    : "";
+  const synthetic = evidence.find((entry) =>
+    entry.type === "subagent-result" && entry.childID === childID);
+  return {
+    sessionId: childID,
+    role: synthetic?.type === "subagent-result" ? synthetic.agent : "unknown",
+    state: synthetic?.type === "subagent-result" ? synthetic.state : "unknown",
+    tools,
+    skillUsed: tools.includes("skill"),
+    result: text,
+  };
+}));
+const artifact = {
+  generatedAt: new Date().toISOString(),
+  parentSessionId: sessionID,
+  parentRole: "phase-00-orchestrator",
+  delegationToolObserved: evidence.some((entry) =>
+    entry.type === "assistant" && entry.tools.includes("subagent")),
+  children,
+  parentEvidence: evidence,
+  verified: children.length === 2
+    && children.every((child) => child.state === "completed")
+    && children.some((child) => child.role === "phase-00-analyst" && child.skillUsed)
+    && children.some((child) => child.role === "phase-00-verifier"),
+};
+await mkdir(resolve("artifacts"), { recursive: true });
+await writeFile(
+  resolve("artifacts", "delegation-evidence.json"),
+  `${JSON.stringify(artifact, null, 2)}\n`,
+  "utf8",
+);
+console.log(JSON.stringify(artifact, null, 2));
+if (!artifact.verified) process.exitCode = 1;

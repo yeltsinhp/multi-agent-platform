@@ -1,0 +1,53 @@
+name: multi-agent-platform
+
+services:
+  postgres-dev:
+    image: postgres:18-alpine
+    container_name: map-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MAP_POSTGRES_DB:-multi_agent_platform}
+      POSTGRES_USER: ${MAP_POSTGRES_USER:-map_dev}
+      POSTGRES_PASSWORD: ${MAP_POSTGRES_PASSWORD:?MAP_POSTGRES_PASSWORD es obligatoria}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - map_postgres_dev_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    networks:
+      - map_internal
+
+  postgres-test:
+    image: postgres:18-alpine
+    container_name: map-postgres-test
+    restart: "no"
+    environment:
+      POSTGRES_DB: ${MAP_POSTGRES_TEST_DB:-multi_agent_platform_test}
+      POSTGRES_USER: ${MAP_POSTGRES_TEST_USER:-map_test}
+      POSTGRES_PASSWORD: ${MAP_POSTGRES_TEST_PASSWORD:?MAP_POSTGRES_TEST_PASSWORD es obligatoria}
+    ports:
+      - "127.0.0.1:55433:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+    networks:
+      - map_internal
+
+networks:
+  map_internal:
+    name: map-internal
+    driver: bridge
+
+volumes:
+  map_postgres_dev_data:
+    name: map-postgres-dev-data

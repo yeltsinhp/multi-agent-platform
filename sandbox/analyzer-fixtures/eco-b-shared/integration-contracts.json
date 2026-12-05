@@ -1,0 +1,3 @@
+[
+  {"direction":"PROVIDES","service":"format-shared","contract":{"protocol":"paquete","operation":"format","response":"String","version":"v1"}}
+]

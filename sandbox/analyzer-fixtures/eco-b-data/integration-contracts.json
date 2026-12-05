@@ -1,0 +1,4 @@
+[
+  {"direction":"PROVIDES","service":"data-source","contract":{"protocol":"GraphQL","operation":"slice","response":"Slice","version":"v1"}},
+  {"direction":"PROVIDES","service":"data-source","contract":{"protocol":"GraphQL","operation":"legacySlice","response":"SliceV2","version":"v2"}}
+]

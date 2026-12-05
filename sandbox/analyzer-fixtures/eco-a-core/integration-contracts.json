@@ -1,0 +1,4 @@
+[
+  {"direction":"PROVIDES","service":"catalog-core","contract":{"protocol":"HTTP REST","operation":"GET","path":"/books","response":"BookList","version":"v1"}},
+  {"direction":"CONSUMES","service":"dispatch-wrapper","contract":{"protocol":"HTTP REST","operation":"GET","path":"/availability","response":"Availability","version":"v1"}}
+]

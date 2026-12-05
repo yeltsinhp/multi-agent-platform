@@ -1,0 +1,6 @@
+type Query {
+  slice: Slice
+  legacySlice: SliceV2
+}
+type Slice { day: String }
+type SliceV2 { date: String }

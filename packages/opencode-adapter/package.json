@@ -1,1 +1,10 @@
-{"name":"@multi-agent-platform/opencode-adapter","private":true,"type":"module","exports":"./src/index.ts"}
+{
+  "name": "@multi-agent-platform/opencode-adapter",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./diagnostic": "./src/diagnostic.ts"
+  }
+}

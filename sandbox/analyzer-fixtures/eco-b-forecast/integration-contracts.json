@@ -1,0 +1,7 @@
+[
+  {"direction":"PROVIDES","service":"forecast-service","contract":{"protocol":"gRPC","operation":"GetForecast","response":"Forecast","version":"v2"}},
+  {"direction":"CONSUMES","service":"format-shared","contract":{"protocol":"paquete","operation":"format","response":"String","version":"v1"}},
+  {"direction":"CONSUMES","service":"data-source","contract":{"protocol":"GraphQL","operation":"slice","response":"Slice","version":"v1"}},
+  {"direction":"CONSUMES","service":"data-source","contract":{"protocol":"GraphQL","operation":"legacySlice","response":"LegacySlice","version":"v1"}},
+  {"direction":"CONSUMES","service":"messages.forecast.test","contract":{"protocol":"eventos","operation":"ForecastReady","request":"ForecastV2"}}
+]

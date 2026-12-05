@@ -1,6 +1,5 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "openai/gpt-5.6-sol",
   "default_agent": "phase-00-orchestrator",
   "permissions": [
     { "action": "external_directory", "resource": "*", "effect": "deny" }
@@ -39,6 +38,48 @@
         { "action": "read", "resource": "*", "effect": "allow" },
         { "action": "glob", "resource": "*", "effect": "allow" },
         { "action": "grep", "resource": "*", "effect": "allow" }
+      ]
+    },
+    "project-analyst": {
+      "description": "Interpreta exclusivamente evidencias sanitizadas de análisis",
+      "mode": "subagent",
+      "steps": 2,
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "deny" }
+      ]
+    },
+    "project-verifier": {
+      "description": "Verifica hallazgos persistidos contra un índice de evidencias",
+      "mode": "subagent",
+      "steps": 2,
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "deny" }
+      ]
+    },
+    "ecosystem-analyst": {
+      "description": "Interpreta informes sintéticos y propone relaciones estáticas",
+      "mode": "subagent",
+      "steps": 2,
+      "permissions": [{ "action": "*", "resource": "*", "effect": "deny" }]
+    },
+    "dependency-verifier": {
+      "description": "Verifica relaciones persistidas y sus referencias de evidencia",
+      "mode": "subagent",
+      "steps": 2,
+      "permissions": [{ "action": "*", "resource": "*", "effect": "deny" }]
+    },
+    "impact-analyst": {
+      "description": "Describe impacto hipotético sin ejecutar cambios",
+      "mode": "subagent",
+      "steps": 2,
+      "permissions": [{ "action": "*", "resource": "*", "effect": "deny" }]
+    },
+    "agent-architect": {
+      "description": "Propone especialistas a partir de resultados verificados",
+      "mode": "subagent",
+      "steps": 2,
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "deny" }
       ]
     }
   },

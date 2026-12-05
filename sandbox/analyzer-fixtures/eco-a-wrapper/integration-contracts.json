@@ -1,0 +1,4 @@
+[
+  {"direction":"PROVIDES","service":"dispatch-wrapper","contract":{"protocol":"HTTP REST","operation":"GET","path":"/availability","response":"Availability","version":"v1"}},
+  {"direction":"CONSUMES","service":"stock.partner.test","contract":{"protocol":"HTTP REST","operation":"GET","path":"/stock","response":"StockList","version":"v1"}}
+]

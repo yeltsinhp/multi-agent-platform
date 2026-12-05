@@ -1,0 +1,4 @@
+[
+  {"direction":"CONSUMES","service":"forecast-service","contract":{"protocol":"gRPC","operation":"GetForecast","response":"Forecast","version":"v2"}},
+  {"direction":"CONSUMES","service":"format-shared","contract":{"protocol":"paquete","operation":"format","response":"String","version":"v1"}}
+]

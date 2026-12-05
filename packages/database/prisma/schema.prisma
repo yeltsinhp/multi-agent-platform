@@ -1,0 +1,1221 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                  String                @id
+  name                String
+  email               String                @unique
+  emailVerified       Boolean               @default(false)
+  image               String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  sessions            Session[]
+  accounts            Account[]
+  workspaceMemberships WorkspaceMembership[]
+  workspacePreference WorkspacePreference?
+  requestedAccessGrants ProjectAccessGrant[] @relation("AccessGrantRequester")
+  authorizedAccessGrants ProjectAccessGrant[] @relation("AccessGrantAuthorizer")
+  requestedAnalyses ProjectAnalysis[] @relation("AnalysisRequester")
+  confirmedClassifications ProjectClassificationConfirmation[]
+  createdEcosystems Ecosystem[]
+  ecosystemAnalyses EcosystemAnalysis[]
+  dependencyRevisions EcosystemDependencyRevision[]
+  specialistDefinitions SpecialistDefinition[]
+  specialistVersions SpecialistVersion[]
+  specialistEvents SpecialistEvent[]
+  collaborationTasks CollaborationTask[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@unique([providerId, accountId])
+  @@map("account")
+}
+
+model Verification {
+  id         String    @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime? @default(now())
+  updatedAt  DateTime? @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}
+
+enum WorkspaceStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum WorkspaceRole {
+  OWNER
+  MEMBER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ProjectLifecycleStage {
+  EXISTING
+  NEW
+  MIGRATING
+  UNKNOWN
+}
+
+enum ProjectClassificationMode {
+  AUTO_DETECT
+  DECLARED
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model Workspace {
+  id          String                @id @default(cuid())
+  name        String
+  slug        String
+  description String?
+  category    String?
+  status      WorkspaceStatus       @default(ACTIVE)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  archivedAt  DateTime?
+  memberships WorkspaceMembership[]
+  projects    Project[]
+  preferences WorkspacePreference[]
+  projectLocations ProjectLocation[]
+  accessGrants ProjectAccessGrant[]
+  projectAnalyses ProjectAnalysis[]
+  ecosystems Ecosystem[]
+  externalSystems ExternalSystem[]
+  specialistDefinitions SpecialistDefinition[]
+  collaborationTasks CollaborationTask[]
+  connectionProfiles ConnectionProfile[]
+
+  @@index([status])
+  @@index([slug])
+  @@map("workspace")
+}
+
+model WorkspaceMembership {
+  id          String           @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole    @default(MEMBER)
+  status      MembershipStatus @default(ACTIVE)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId, status])
+  @@index([workspaceId, status])
+  @@map("workspaceMembership")
+}
+
+model WorkspacePreference {
+  userId            String     @id
+  activeWorkspaceId String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  user              User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeWorkspace   Workspace? @relation(fields: [activeWorkspaceId], references: [id], onDelete: SetNull)
+
+  @@index([activeWorkspaceId])
+  @@map("workspacePreference")
+}
+
+model Project {
+  id                   String                    @id @default(cuid())
+  workspaceId          String
+  name                 String
+  slug                 String
+  description          String?
+  localPath            String
+  normalizedPath       String
+  projectPurpose       String?
+  declaredArchitecture String?
+  architectureTags     String[]                  @default([])
+  classificationMode   ProjectClassificationMode @default(AUTO_DETECT)
+  lifecycleStage       ProjectLifecycleStage     @default(UNKNOWN)
+  pathVerificationStatus String                  @default("NOT_VERIFIED")
+  analysisStatus       String                    @default("NOT_ANALYZED")
+  status               ProjectStatus             @default(ACTIVE)
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+  archivedAt           DateTime?
+  workspace            Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  locations            ProjectLocation[]
+  accessGrants         ProjectAccessGrant[]
+  analyses             ProjectAnalysis[]
+  classificationConfirmations ProjectClassificationConfirmation[]
+  ecosystemNodes EcosystemNode[]
+  scopedSpecialists SpecialistDefinition[]
+  specialistAssignments SpecialistAssignment[]
+  teamManifests TeamManifest[]
+  collaborationProjects CollaborationProject[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, slug])
+  @@unique([workspaceId, normalizedPath])
+  @@index([workspaceId, status])
+  @@index([workspaceId, analysisStatus])
+  @@map("project")
+}
+
+enum LocalMachineStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ProjectLocationStatus {
+  NOT_VERIFIED
+  VERIFIED
+  NOT_FOUND
+  ACCESS_DENIED
+  INVALID
+  UNSUPPORTED
+}
+
+enum ProjectAccessGrantStatus {
+  REQUESTED
+  ACTIVE
+  REVOKED
+  INVALIDATED
+}
+
+enum ProjectAccessScope {
+  VERIFY_LOCATION
+  INVENTORY_FILES
+  READ_ALLOWED_FILES
+  ANALYZE_ALLOWED_INFORMATION
+  TRANSMIT_SANITIZED_EVIDENCE
+}
+
+enum ProjectAnalysisMode {
+  LOCAL_INVENTORY
+  INTELLIGENT
+}
+
+enum ProjectAnalysisStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  PARTIAL
+  FAILED
+  CANCELLED
+  BLOCKED
+}
+
+enum ProjectAnalysisStage {
+  VALIDATING
+  SCANNING
+  ANALYZING
+  VERIFYING
+  CORRECTING
+  PROPOSING_AGENTS
+  FINALIZING
+}
+
+enum AnalysisVerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PARTIAL
+  NOT_APPLICABLE
+}
+
+enum AnalysisInternalRole {
+  PROJECT_ANALYST
+  PROJECT_VERIFIER
+  AGENT_ARCHITECT
+}
+
+model LocalMachine {
+  id         String             @id
+  name       String
+  platform   String
+  status     LocalMachineStatus @default(ACTIVE)
+  createdAt  DateTime           @default(now())
+  lastSeenAt DateTime           @default(now())
+  providerPauseCode String?
+  providerPausedAt DateTime?
+  providerRetryNotBefore DateTime?
+  locations  ProjectLocation[]
+  ecosystemAnalyses EcosystemAnalysis[]
+  collaborationExecutions CollaborationExecution[]
+  providerObservation ProviderObservation?
+  providerEvents ProviderEvent[]
+
+  @@index([status])
+  @@map("localMachine")
+}
+
+model ProviderObservation {
+  machineId String @id
+  checkedAt DateTime
+  snapshot Json
+  machine LocalMachine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  @@map("providerObservation")
+}
+
+model ProviderEvent {
+  id String @id @default(cuid())
+  machineId String
+  kind String
+  source String
+  code String?
+  executionId String?
+  retryNotBefore DateTime?
+  createdAt DateTime @default(now())
+  machine LocalMachine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  @@index([machineId, createdAt])
+  @@map("providerEvent")
+}
+
+model ConnectionProfile {
+  id String @id @default(cuid())
+  workspaceId String
+  name String
+  providerId String
+  preferredModel String?
+  selected Boolean @default(false)
+  archivedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  @@index([workspaceId, archivedAt])
+  @@map("connectionProfile")
+}
+
+model ProjectLocation {
+  id                 String                @id @default(cuid())
+  workspaceId        String
+  projectId          String
+  machineId          String
+  registeredPath     String
+  canonicalPath      String?
+  status             ProjectLocationStatus @default(NOT_VERIFIED)
+  platform           String
+  verificationDigest String?
+  verifiedAt         DateTime?
+  lastCheckedAt      DateTime?
+  failureReason      String?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  workspace          Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  project            Project               @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  machine            LocalMachine          @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  grants             ProjectAccessGrant[]
+  analyses           ProjectAnalysis[]
+
+  @@unique([projectId, machineId])
+  @@unique([machineId, canonicalPath])
+  @@index([workspaceId, status])
+  @@map("projectLocation")
+}
+
+model ProjectAccessGrant {
+  id                  String                   @id @default(cuid())
+  workspaceId         String
+  projectId           String
+  locationId          String
+  requestedById       String
+  authorizedById      String?
+  status              ProjectAccessGrantStatus @default(REQUESTED)
+  scopes              ProjectAccessScope[]
+  allowAiProcessing   Boolean                  @default(false)
+  authorizationDigest String?
+  requestedAt         DateTime                 @default(now())
+  authorizedAt        DateTime?
+  revokedAt           DateTime?
+  expiresAt           DateTime?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+  workspace           Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  project             Project                  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  location            ProjectLocation          @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  requestedBy         User                     @relation("AccessGrantRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  authorizedBy        User?                    @relation("AccessGrantAuthorizer", fields: [authorizedById], references: [id], onDelete: Restrict)
+  analyses            ProjectAnalysis[]
+
+  @@index([workspaceId, projectId, status])
+  @@index([locationId, status])
+  @@map("projectAccessGrant")
+}
+
+model ProjectAnalysis {
+  id                 String                     @id @default(cuid())
+  workspaceId        String
+  projectId          String
+  locationId         String
+  accessGrantId      String
+  requestedById      String
+  version            Int
+  mode               ProjectAnalysisMode
+  status             ProjectAnalysisStatus      @default(PENDING)
+  stage              ProjectAnalysisStage       @default(VALIDATING)
+  verificationStatus AnalysisVerificationStatus @default(PENDING)
+  inventoryFingerprint String?
+  inventory          Json?
+  report             Json?
+  checkpoint         Json?
+  modelCheckpoints   Json?
+  activeSessionId    String?
+  limitations        String[]
+  attempt            Int                        @default(0)
+  correctionRounds   Int                        @default(0)
+  modelRequestCount  Int                        @default(0)
+  leaseToken         String?
+  leaseExpiresAt     DateTime?
+  workerId           String?
+  cancelRequestedAt  DateTime?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  errorCode          String?
+  errorMessage       String?
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  workspace          Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  project            Project                    @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  location           ProjectLocation            @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  accessGrant        ProjectAccessGrant          @relation(fields: [accessGrantId], references: [id], onDelete: Restrict)
+  requestedBy        User                       @relation("AnalysisRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  findings           ProjectAnalysisFinding[]
+  evidences          ProjectAnalysisEvidence[]
+  events             ProjectAnalysisEvent[]
+  sessions           ProjectAnalysisSession[]
+  agentRecommendations AgentRecommendation[]
+  skillRecommendations SkillRecommendation[]
+  classificationConfirmations ProjectClassificationConfirmation[]
+
+  @@unique([projectId, version])
+  @@index([status, leaseExpiresAt, createdAt])
+  @@index([workspaceId, projectId, createdAt])
+  @@map("projectAnalysis")
+}
+
+model ProjectAnalysisEvidence {
+  id           String          @id @default(cuid())
+  analysisId   String
+  kind         String
+  relativePath String?
+  digest       String
+  summary      String
+  metadata     Json?
+  createdAt    DateTime        @default(now())
+  analysis     ProjectAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  collaborationShares CollaborationEvidenceShare[]
+
+  @@index([analysisId, kind])
+  @@map("projectAnalysisEvidence")
+}
+
+model ProjectAnalysisFinding {
+  id                 String                     @id @default(cuid())
+  analysisId         String
+  category           String
+  title              String
+  summary            String
+  confidence         String
+  scope              String?
+  evidenceIds        String[]
+  verificationStatus AnalysisVerificationStatus @default(PENDING)
+  createdAt          DateTime                   @default(now())
+  analysis           ProjectAnalysis            @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@index([analysisId, category])
+  @@map("projectAnalysisFinding")
+}
+
+model ProjectAnalysisEvent {
+  id         String          @id @default(cuid())
+  analysisId String
+  sequence   Int
+  type       String
+  actor      String
+  detail     Json?
+  createdAt  DateTime        @default(now())
+  analysis   ProjectAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@unique([analysisId, sequence])
+  @@map("projectAnalysisEvent")
+}
+
+model ProjectAnalysisSession {
+  id         String               @id @default(cuid())
+  analysisId String
+  role       AnalysisInternalRole
+  sessionId  String               @unique
+  createdAt  DateTime             @default(now())
+  analysis   ProjectAnalysis      @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@unique([analysisId, role])
+  @@map("projectAnalysisSession")
+}
+
+model AgentRecommendation {
+  id                   String          @id @default(cuid())
+  analysisId           String
+  identifier           String
+  name                 String
+  kind                 String
+  necessity            String
+  objective            String
+  responsibilities     String[]
+  technologies         String[]
+  modules              String[]
+  evidenceIds          String[]
+  tools                String[]
+  minimumPermissions   String[]
+  restrictions         String[]
+  requiredSkills       String[]
+  delegations          String[]
+  completionCriteria   String[]
+  reuseAssessment      String?
+  createdAt            DateTime        @default(now())
+  analysis             ProjectAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@unique([analysisId, identifier])
+  @@map("agentRecommendation")
+}
+
+model SkillRecommendation {
+  id               String          @id @default(cuid())
+  analysisId       String
+  identifier       String
+  name             String
+  category         String
+  objective        String
+  domain           String
+  agentIdentifiers String[]
+  evidenceIds      String[]
+  reuseAssessment  String?
+  requirements     String[]
+  restrictions     String[]
+  createdAt        DateTime        @default(now())
+  analysis         ProjectAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@unique([analysisId, identifier])
+  @@map("skillRecommendation")
+}
+
+model ProjectClassificationConfirmation {
+  id                   String          @id @default(cuid())
+  workspaceId          String
+  projectId            String
+  analysisId           String
+  confirmedById        String
+  detectedArchitecture String?
+  detectedTags         String[]
+  confirmedAt          DateTime        @default(now())
+  project              Project         @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  analysis             ProjectAnalysis @relation(fields: [analysisId], references: [id], onDelete: Restrict)
+  confirmedBy          User            @relation(fields: [confirmedById], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, analysisId])
+  @@index([workspaceId, projectId, confirmedAt])
+  @@map("projectClassificationConfirmation")
+}
+
+enum EcosystemNodeKind {
+  PROJECT
+  EXTERNAL
+}
+
+enum DependencySource {
+  DECLARED
+  DETECTED
+}
+
+enum DependencyReview {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+enum EcosystemAnalysisKind {
+  GRAPH
+  IMPACT
+}
+
+model Ecosystem {
+  id          String @id @default(cuid())
+  workspaceId String
+  createdById String
+  name        String
+  slug        String
+  description String?
+  purpose     String?
+  status      WorkspaceStatus @default(ACTIVE)
+  graphVersion Int @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  archivedAt  DateTime?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  createdBy   User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  nodes       EcosystemNode[]
+  analyses    EcosystemAnalysis[]
+  collaborationTasks CollaborationTask[]
+
+  @@unique([workspaceId, slug])
+  @@unique([workspaceId, id])
+  @@map("ecosystem")
+}
+
+model ExternalSystem {
+  id          String @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  category    String
+  sanitizedEndpoint String?
+  archivedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  nodes EcosystemNode[]
+
+  @@unique([workspaceId, id])
+  @@map("externalSystem")
+}
+
+model EcosystemNode {
+  id          String @id @default(cuid())
+  workspaceId String
+  ecosystemId String
+  kind        EcosystemNodeKind
+  projectId   String?
+  externalId  String?
+  removedAt   DateTime?
+  createdAt   DateTime @default(now())
+  ecosystem Ecosystem @relation(fields: [workspaceId, ecosystemId], references: [workspaceId, id], onDelete: Restrict)
+  project Project? @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  external ExternalSystem? @relation(fields: [workspaceId, externalId], references: [workspaceId, id], onDelete: Restrict)
+  consumes EcosystemDependency[] @relation("Consumer")
+  provides EcosystemDependency[] @relation("Provider")
+
+  @@unique([workspaceId, ecosystemId, id])
+  @@unique([ecosystemId, projectId])
+  @@unique([ecosystemId, externalId])
+  @@map("ecosystemNode")
+}
+
+model EcosystemDependency {
+  id          String @id @default(cuid())
+  workspaceId String
+  ecosystemId String
+  consumerId  String
+  providerId  String
+  type        String
+  scope       String?
+  description String
+  source      DependencySource
+  review      DependencyReview @default(PENDING)
+  outdatedAt  DateTime?
+  confidence  String?
+  evidence    Json
+  contract    Json?
+  analysisId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  consumer EcosystemNode @relation("Consumer", fields: [workspaceId, ecosystemId, consumerId], references: [workspaceId, ecosystemId, id], onDelete: Restrict)
+  provider EcosystemNode @relation("Provider", fields: [workspaceId, ecosystemId, providerId], references: [workspaceId, ecosystemId, id], onDelete: Restrict)
+  analysis EcosystemAnalysis? @relation(fields: [workspaceId, ecosystemId, analysisId], references: [workspaceId, ecosystemId, id], onDelete: Restrict)
+  revisions EcosystemDependencyRevision[]
+
+  @@unique([ecosystemId, consumerId, providerId, type])
+  @@index([workspaceId, ecosystemId])
+  @@map("ecosystemDependency")
+}
+
+model EcosystemDependencyRevision {
+  id            String @id @default(cuid())
+  dependencyId  String
+  actorId       String
+  graphVersion  Int
+  action        String
+  snapshot      Json
+  createdAt     DateTime @default(now())
+  dependency EcosystemDependency @relation(fields: [dependencyId], references: [id], onDelete: Restrict)
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@unique([dependencyId, graphVersion])
+  @@map("ecosystemDependencyRevision")
+}
+
+model EcosystemAnalysis {
+  id          String @id @default(cuid())
+  workspaceId String
+  ecosystemId String
+  requestedById String
+  machineId   String?
+  kind        EcosystemAnalysisKind
+  mode        ProjectAnalysisMode
+  status      ProjectAnalysisStatus @default(PENDING)
+  consentAt   DateTime?
+  graphVersion Int
+  inputHash   String
+  request     Json
+  snapshot    Json
+  result      Json?
+  checkpoint  Json?
+  events      Json @default("[]")
+  attempt     Int @default(0)
+  modelRequestCount Int @default(0)
+  activeSessionId String?
+  leaseToken String?
+  leaseExpiresAt DateTime?
+  workerId String?
+  cancelRequestedAt DateTime?
+  errorCode String?
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  ecosystem Ecosystem @relation(fields: [workspaceId, ecosystemId], references: [workspaceId, id], onDelete: Restrict)
+  requestedBy User @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  machine LocalMachine? @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  dependencies EcosystemDependency[]
+
+  @@unique([workspaceId, ecosystemId, id])
+  @@index([workspaceId, ecosystemId, createdAt])
+  @@index([status, leaseExpiresAt, createdAt])
+  @@map("ecosystemAnalysis")
+}
+
+enum SpecialistKind {
+  PRIMARY
+  SUBAGENT
+  BOTH
+  SKILL
+}
+
+enum SpecialistStatus {
+  DRAFT
+  ACTIVE
+  DISABLED
+  ARCHIVED
+}
+
+enum SpecialistSource {
+  MANUAL
+  ANALYZER_RECOMMENDATION
+  EXISTING_PROJECT
+  IMPORTED
+  TEMPLATE
+}
+
+model SpecialistDefinition {
+  id String @id @default(cuid())
+  workspaceId String
+  projectId String?
+  createdById String
+  slug String
+  kind SpecialistKind
+  source SpecialistSource
+  provenance Json
+  status SpecialistStatus @default(DRAFT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  archivedAt DateTime?
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  project Project? @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  versions SpecialistVersion[]
+  materializations SpecialistMaterialization[]
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, slug])
+  @@map("specialistDefinition")
+}
+
+model SpecialistVersion {
+  id String @id @default(cuid())
+  workspaceId String
+  definitionId String
+  authorId String
+  version Int
+  published Boolean
+  content Json
+  digest String
+  createdAt DateTime @default(now())
+  definition SpecialistDefinition @relation(fields: [workspaceId, definitionId], references: [workspaceId, id], onDelete: Restrict)
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  assignments SpecialistAssignment[]
+  skillLinks SpecialistSkillLink[]
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, definitionId, id])
+  @@unique([definitionId, version])
+  @@map("specialistVersion")
+}
+
+model SpecialistAssignment {
+  id String @id @default(cuid())
+  workspaceId String
+  projectId String
+  definitionId String
+  versionId String
+  enabled Boolean @default(true)
+  project Project @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  version SpecialistVersion @relation(fields: [workspaceId, definitionId, versionId], references: [workspaceId, definitionId, id], onDelete: Restrict)
+  skills SpecialistSkillLink[]
+  outgoing SpecialistDelegation[] @relation("Delegator")
+  incoming SpecialistDelegation[] @relation("Delegate")
+  collaborationParticipants CollaborationParticipant[]
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, definitionId])
+  @@map("specialistAssignment")
+}
+
+model SpecialistSkillLink {
+  id String @id @default(cuid())
+  workspaceId String
+  projectId String
+  assignmentId String
+  definitionId String
+  versionId String
+  enabled Boolean @default(true)
+  position Int @default(0)
+  assignment SpecialistAssignment @relation(fields: [workspaceId, projectId, assignmentId], references: [workspaceId, projectId, id], onDelete: Restrict)
+  version SpecialistVersion @relation(fields: [workspaceId, definitionId, versionId], references: [workspaceId, definitionId, id], onDelete: Restrict)
+  @@unique([assignmentId, definitionId])
+  @@map("specialistSkillLink")
+}
+
+model SpecialistDelegation {
+  id String @id @default(cuid())
+  workspaceId String
+  projectId String
+  fromId String
+  toId String
+  purpose String
+  restrictions String
+  enabled Boolean @default(true)
+  from SpecialistAssignment @relation("Delegator", fields: [workspaceId, projectId, fromId], references: [workspaceId, projectId, id], onDelete: Restrict)
+  to SpecialistAssignment @relation("Delegate", fields: [workspaceId, projectId, toId], references: [workspaceId, projectId, id], onDelete: Restrict)
+  @@unique([projectId, fromId, toId])
+  @@map("specialistDelegation")
+}
+
+model SpecialistMaterialization {
+  id String @id @default(cuid())
+  workspaceId String
+  analysisId String
+  reference String
+  definitionId String
+  provenance Json
+  definition SpecialistDefinition @relation(fields: [workspaceId, definitionId], references: [workspaceId, id], onDelete: Restrict)
+  @@unique([workspaceId, analysisId, reference])
+  @@map("specialistMaterialization")
+}
+
+model SpecialistEvent {
+  id String @id @default(cuid())
+  workspaceId String
+  actorId String
+  action String
+  targetId String
+  detail Json
+  createdAt DateTime @default(now())
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  @@index([workspaceId, targetId, createdAt])
+  @@map("specialistEvent")
+}
+
+model TeamManifest {
+  id String @id @default(cuid())
+  workspaceId String
+  projectId String
+  digest String
+  document Json
+  createdAt DateTime @default(now())
+  project Project @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  collaborationParticipants CollaborationParticipant[]
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, digest])
+  @@map("teamManifest")
+}
+
+enum CollaborationPattern {
+  SEQUENTIAL
+  HIERARCHICAL
+  PARALLEL
+  NETWORK
+}
+
+enum CollaborationState {
+  DRAFT
+  READY
+  IN_REVIEW
+  BLOCKED
+  COMPLETED
+  CANCELLED
+  ARCHIVED
+}
+
+model CollaborationTask {
+  id String @id @default(cuid())
+  workspaceId String
+  ecosystemId String?
+  createdById String
+  title String
+  objective String
+  criteria String[]
+  constraints String[]
+  pattern CollaborationPattern
+  status CollaborationState @default(DRAFT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  archivedAt DateTime?
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  creator User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  ecosystem Ecosystem? @relation(fields: [workspaceId, ecosystemId], references: [workspaceId, id], onDelete: Restrict)
+  projects CollaborationProject[]
+  blackboard CollaborationBoard?
+  @@unique([workspaceId, id])
+  @@index([workspaceId, status])
+  @@map("collaborationTask")
+}
+
+model CollaborationProject {
+  workspaceId String
+  taskId String
+  projectId String
+  task CollaborationTask @relation(fields: [workspaceId, taskId], references: [workspaceId, id], onDelete: Restrict)
+  project Project @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  participants CollaborationParticipant[]
+  evidenceShares CollaborationEvidenceShare[]
+  @@id([workspaceId, taskId, projectId])
+  @@map("collaborationProject")
+}
+
+model CollaborationBoard {
+  id String @id @default(cuid())
+  workspaceId String
+  taskId String @unique
+  revision Int @default(0)
+  createdAt DateTime @default(now())
+  closedAt DateTime?
+  task CollaborationTask @relation(fields: [workspaceId, taskId], references: [workspaceId, id], onDelete: Restrict)
+  entries CollaborationEntry[]
+  executions CollaborationExecution[]
+  reviews CollaborationReview[]
+  conflicts CollaborationConflict[]
+  decisions CollaborationDecision[]
+  orchestrationPlans OrchestrationPlan[]
+  @@unique([workspaceId, taskId, id])
+  @@unique([workspaceId, taskId])
+  @@map("collaborationBoard")
+}
+
+model CollaborationParticipant {
+  id String @id @default(cuid())
+  workspaceId String
+  taskId String
+  projectId String
+  assignmentId String
+  manifestId String
+  role String
+  snapshot Json
+  createdAt DateTime @default(now())
+  withdrawnAt DateTime?
+  scope CollaborationProject @relation(fields: [workspaceId, taskId, projectId], references: [workspaceId, taskId, projectId], onDelete: Restrict)
+  assignment SpecialistAssignment @relation(fields: [workspaceId, projectId, assignmentId], references: [workspaceId, projectId, id], onDelete: Restrict)
+  manifest TeamManifest @relation(fields: [workspaceId, projectId, manifestId], references: [workspaceId, projectId, id], onDelete: Restrict)
+  recipients CollaborationRecipient[]
+  turns CollaborationTurn[]
+  authoredEntries CollaborationEntry[]
+  evidenceShares CollaborationEvidenceShare[]
+  @@unique([workspaceId, taskId, id])
+  @@unique([taskId, assignmentId])
+  @@map("collaborationParticipant")
+}
+
+model CollaborationEntry {
+  id String @id @default(cuid())
+  workspaceId String
+  taskId String
+  boardId String
+  sequence Int
+  schemaVersion Int @default(1)
+  authorId String
+  authorType String
+  kind String
+  visibility String
+  correlationId String
+  requestKey String
+  requestDigest String
+  replyToId String?
+  executionId String?
+  participantId String?
+  sessionId String?
+  payload Json
+  evidence Json
+  createdAt DateTime @default(now())
+  board CollaborationBoard @relation(fields: [workspaceId, taskId, boardId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  replyTo CollaborationEntry? @relation("CollaborationReplies", fields: [workspaceId, taskId, replyToId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  replies CollaborationEntry[] @relation("CollaborationReplies")
+  recipients CollaborationRecipient[]
+  execution CollaborationExecution? @relation(fields: [workspaceId, taskId, executionId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  participant CollaborationParticipant? @relation(fields: [workspaceId, taskId, participantId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  originalReviews CollaborationReview[]
+  turnInputs CollaborationTurn[] @relation("TurnInput")
+  turnResults CollaborationTurn[] @relation("TurnResult")
+  decisions CollaborationDecision[]
+  leftConflicts CollaborationConflict[] @relation("ConflictLeft")
+  rightConflicts CollaborationConflict[] @relation("ConflictRight")
+  conflictProposals CollaborationConflict[] @relation("ConflictProposal")
+  @@unique([workspaceId, taskId, id])
+  @@unique([boardId, sequence])
+  @@unique([boardId, authorId, requestKey])
+  @@map("collaborationEntry")
+}
+
+model CollaborationRecipient {
+  workspaceId String
+  taskId String
+  entryId String
+  participantId String
+  entry CollaborationEntry @relation(fields: [workspaceId, taskId, entryId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  participant CollaborationParticipant @relation(fields: [workspaceId, taskId, participantId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  @@id([entryId, participantId])
+  @@map("collaborationRecipient")
+}
+
+model CollaborationExecution {
+  id String @id @default(cuid())
+  workspaceId String
+  taskId String
+  boardId String
+  machineId String
+  requestedById String
+  status ProjectAnalysisStatus @default(PENDING)
+  snapshot Json
+  snapshotDigest String
+  checkpoint Json @default("[]")
+  consentAt DateTime
+  consentRevokedAt DateTime?
+  attempt Int @default(0)
+  modelRequestCount Int @default(0)
+  workerId String?
+  leaseToken String?
+  leaseExpiresAt DateTime?
+  activeSessionId String?
+  cancelRequestedAt DateTime?
+  errorCode String?
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  board CollaborationBoard @relation(fields: [workspaceId, taskId, boardId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  machine LocalMachine @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  entries CollaborationEntry[]
+  turns CollaborationTurn[]
+  orchestrationPlanId String?
+  orchestrationUnitId String?
+  orchestrationPlan OrchestrationPlan? @relation(fields: [workspaceId, taskId, orchestrationPlanId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  @@unique([orchestrationPlanId, orchestrationUnitId])
+  @@unique([workspaceId, taskId, id])
+  @@index([status, leaseExpiresAt, createdAt])
+  @@map("collaborationExecution")
+}
+
+model OrchestrationPlan {
+  id String @id @default(cuid())
+  workspaceId String
+  taskId String
+  boardId String
+  version Int
+  status String
+  document Json
+  digest String
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  startedAt DateTime?
+  cancelledAt DateTime?
+  pausedAt DateTime?
+  synthesis Json?
+  synthesisHistory Json @default("[]")
+  createdAt DateTime @default(now())
+  board CollaborationBoard @relation(fields: [workspaceId, taskId, boardId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  executions CollaborationExecution[]
+  @@unique([workspaceId, taskId, id])
+  @@unique([taskId, version])
+  @@map("orchestrationPlan")
+}
+
+enum CollaborationTurnState {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  BLOCKED
+  CANCELLED
+}
+
+model CollaborationReview {
+  id String @id @default(cuid())
+  workspaceId String
+  taskId String
+  boardId String
+  originalId String
+  status String @default("PENDING")
+  round Int @default(0)
+  createdAt DateTime @default(now())
+  board CollaborationBoard @relation(fields: [workspaceId, taskId, boardId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  original CollaborationEntry @relation(fields: [workspaceId, taskId, originalId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  turns CollaborationTurn[]
+  @@unique([workspaceId, taskId, id])
+  @@unique([boardId, originalId])
+  @@map("collaborationReview")
+}
+
+model CollaborationTurn {
+  id String @id @default(cuid())
+  workspaceId String
+  taskId String
+  executionId String
+  participantId String
+  reviewId String?
+  conflictId String?
+  position Int
+  kind String
+  round Int
+  status CollaborationTurnState @default(PENDING)
+  inputId String
+  dependencyId String?
+  resultId String?
+  attempt Int @default(0)
+  sessionId String?
+  leaseToken String?
+  context Json?
+  contextDigest String?
+  criterionAssessment Json?
+  model Json?
+  errorCode String?
+  interruption String?
+  startedAt DateTime?
+  completedAt DateTime?
+  execution CollaborationExecution @relation(fields: [workspaceId, taskId, executionId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  participant CollaborationParticipant @relation(fields: [workspaceId, taskId, participantId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  review CollaborationReview? @relation(fields: [workspaceId, taskId, reviewId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  conflict CollaborationConflict? @relation(fields: [workspaceId, taskId, conflictId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  input CollaborationEntry @relation("TurnInput", fields: [workspaceId, taskId, inputId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  result CollaborationEntry? @relation("TurnResult", fields: [workspaceId, taskId, resultId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  dependency CollaborationTurn? @relation("TurnDependency", fields: [executionId, dependencyId], references: [executionId, id], onDelete: Restrict)
+  dependents CollaborationTurn[] @relation("TurnDependency")
+  @@unique([executionId, id])
+  @@unique([executionId, position])
+  @@index([workspaceId, taskId])
+  @@map("collaborationTurn")
+}
+
+model CollaborationDecision {
+  workspaceId String
+  taskId String
+  boardId String
+  scopeKey String
+  entryId String
+  board CollaborationBoard @relation(fields: [workspaceId, taskId, boardId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  entry CollaborationEntry @relation(fields: [workspaceId, taskId, entryId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  @@id([boardId, scopeKey])
+  @@map("collaborationDecision")
+}
+
+model CollaborationConflict {
+  id String @id @default(cuid())
+  workspaceId String
+  taskId String
+  boardId String
+  scopeKey String
+  revision Int @default(1)
+  revisions Json @default("[]")
+  leftId String
+  rightId String
+  description String
+  status String @default("OPEN")
+  proposalId String?
+  resolvedById String?
+  resolvedAt DateTime?
+  createdAt DateTime @default(now())
+  board CollaborationBoard @relation(fields: [workspaceId, taskId, boardId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  left CollaborationEntry @relation("ConflictLeft", fields: [workspaceId, taskId, leftId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  right CollaborationEntry @relation("ConflictRight", fields: [workspaceId, taskId, rightId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  proposal CollaborationEntry? @relation("ConflictProposal", fields: [workspaceId, taskId, proposalId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  turns CollaborationTurn[]
+  @@unique([workspaceId, taskId, id])
+  @@unique([boardId, scopeKey, leftId, rightId])
+  @@index([boardId, scopeKey, status])
+  @@map("collaborationConflict")
+}
+
+model CollaborationEvidenceShare {
+  workspaceId String
+  taskId String
+  sourceProjectId String
+  participantId String
+  evidenceId String
+  digest String
+  authorizedById String
+  createdAt DateTime @default(now())
+  revokedAt DateTime?
+  source CollaborationProject @relation(fields: [workspaceId, taskId, sourceProjectId], references: [workspaceId, taskId, projectId], onDelete: Restrict)
+  recipient CollaborationParticipant @relation(fields: [workspaceId, taskId, participantId], references: [workspaceId, taskId, id], onDelete: Restrict)
+  evidence ProjectAnalysisEvidence @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+  @@id([taskId, participantId, evidenceId])
+  @@index([workspaceId, taskId])
+  @@map("collaborationEvidenceShare")
+}

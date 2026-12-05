@@ -5,21 +5,49 @@
   "type": "module",
   "packageManager": "npm@11.9.0",
   "workspaces": [
+    "apps/*",
     "packages/*"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run tests/unit",
-    "test:integration": "vitest run tests/integration",
+    "dev": "npm run dev --workspace @multi-agent-platform/web",
+    "build": "npm run build --workspace @multi-agent-platform/web",
+    "start": "npm run start --workspace @multi-agent-platform/web",
+    "lint": "npm run lint --workspace @multi-agent-platform/web",
+    "typecheck": "tsc --noEmit && npm run typecheck --workspace @multi-agent-platform/database && npm run typecheck --workspace @multi-agent-platform/web && npm run typecheck --workspace @multi-agent-platform/worker",
+    "test": "vitest run tests/unit apps/web/tests/unit",
+    "test:integration": "vitest run tests/integration --no-file-parallelism",
+    "test:http": "tsx scripts/run-http-tests.ts",
+    "test:e2e": "tsx scripts/run-http-tests.ts --browser",
+    "db:generate": "npm run db:generate --workspace @multi-agent-platform/database",
+    "db:migrate": "npm run db:migrate --workspace @multi-agent-platform/database",
+    "db:migrate:test": "npm run db:migrate:test --workspace @multi-agent-platform/database",
+    "db:seed": "npm run db:seed --workspace @multi-agent-platform/web",
+    "db:check:test": "npm run db:check:test --workspace @multi-agent-platform/database",
+    "machine:register": "tsx scripts/phase-03/register-machine.ts",
+    "access:authorize": "tsx scripts/phase-03/authorize-project.ts",
+    "access:revoke": "tsx scripts/phase-03/revoke-project.ts",
+    "worker": "npm run start --workspace @multi-agent-platform/worker",
+    "worker:once": "npm run once --workspace @multi-agent-platform/worker",
+    "analyzer:resume": "tsx scripts/phase-03/resume-engine.ts",
+    "probe:analyzer:consolidation": "tsx scripts/phase-03/probe-consolidation.ts",
+    "probe:analyzer:cancellation": "tsx scripts/phase-03/probe-cancellation.ts",
+    "probe:ecosystem": "tsx scripts/phase-04/probe.ts",
     "probe:opencode": "tsx scripts/phase-00/probe-opencode.ts",
     "probe:parallel": "tsx scripts/phase-00/probe-parallel.ts",
     "probe:cancel": "tsx scripts/phase-00/probe-cancel.ts",
-    "probe:blackboard": "tsx scripts/phase-00/probe-blackboard.ts"
+    "probe:blackboard": "tsx scripts/phase-00/probe-blackboard.ts",
+    "probe:blackboard:independent": "tsx scripts/phase-00/probe-blackboard-independent.ts",
+    "probe:recovery": "tsx scripts/phase-00/probe-recovery.ts",
+    "probe:delegation:evidence": "tsx scripts/phase-00/inspect-delegation.ts"
   },
   "dependencies": {
     "@opencode/client": "2.4.3"
   },
+  "overrides": {
+    "esbuild": "0.28.2"
+  },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/node": "24.10.1",
     "tsx": "4.21.0",
     "typescript": "5.9.3",

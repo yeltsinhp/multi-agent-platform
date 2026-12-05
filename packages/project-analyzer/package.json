@@ -1,0 +1,12 @@
+{
+  "name": "@multi-agent-platform/project-analyzer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@multi-agent-platform/ecosystem-analyzer": "0.1.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
